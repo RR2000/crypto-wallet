@@ -1,7 +1,7 @@
 name: CI
 
-# PR e main: test del server di autenticazione e della web app.
-# main: immagini ghcr.io/rr2000/crypto-wallet-{auth,web} su GitHub Container Registry, :sha-<commit> e :main.
+# PR and main: tests of the authorization server and of the web app.
+# main: images ghcr.io/rr2000/crypto-wallet-{auth,web} on GitHub Container Registry, :sha-<commit> and :main.
 on:
   push:
     branches: [main]

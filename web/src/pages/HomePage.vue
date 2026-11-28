@@ -12,56 +12,56 @@ const balance = ref('')
 
 watch(inUse, async (a) => {
   balance.value = ''
-  if (a) balance.value = await balanceOf(a.address).catch(() => 'non disponibile')
+  if (a) balance.value = await balanceOf(a.address).catch(() => 'not available')
 }, { immediate: true })
 </script>
 
 <template>
   <VRow>
     <VCol cols="12" md="7">
-      <h1 class="text-h4 font-weight-bold mb-2">Un wallet Ethereum con solo email e password</h1>
+      <h1 class="text-h4 font-weight-bold mb-2">An Ethereum wallet with just an email and a password</h1>
       <p class="text-body-1 mb-4">
-        Un provider OAuth2 / OpenID Connect che gestisce anche i wallet crittografici: accedi come su un sito
-        qualsiasi e i tuoi account Ethereum sono già lì, su ogni dispositivo. Le chiavi private sono cifrate nel
-        browser con la tua password, il server conserva solo dati cifrati.
+        An OAuth2 / OpenID Connect provider that also manages cryptographic wallets: sign in as on any other
+        site and your Ethereum accounts are already there, on every device. The private keys are encrypted in the
+        browser with your password, the server keeps only encrypted data.
       </p>
       <p class="text-body-2 text-medium-emphasis mb-6">
-        È il progetto della mia tesi di laurea in Informatica all'Università di Torino, svolta in ALTEN.
-        Rete: <strong>{{ NETWORK_NAME }}</strong>. Gli ETH qui non valgono nulla: non importare chiavi con fondi veri.
+        It is the project of my bachelor's thesis in Computer Science at the University of Turin, carried out at ALTEN.
+        Network: <strong>{{ NETWORK_NAME }}</strong>. The ETH here are worth nothing: do not import keys with real funds.
       </p>
       <div class="d-flex flex-wrap ga-3">
         <VBtn v-if="!session.profile" color="primary" variant="flat" size="large" prepend-icon="mdi-login" @click="login">
-          Accedi o registrati
+          Log in or sign up
         </VBtn>
         <VBtn v-else color="primary" variant="flat" size="large" to="/wallet" prepend-icon="mdi-wallet-outline">
-          Il mio wallet
+          My wallet
         </VBtn>
-        <VBtn :href="THESIS_URL" variant="tonal" size="large" prepend-icon="mdi-file-document-outline" rel="noopener">La tesi (PDF)</VBtn>
-        <VBtn :href="REPO_URL" variant="text" size="large" prepend-icon="mdi-github" rel="noopener">Codice</VBtn>
+        <VBtn :href="THESIS_URL" variant="tonal" size="large" prepend-icon="mdi-file-document-outline" rel="noopener">The thesis (PDF, Italian)</VBtn>
+        <VBtn :href="REPO_URL" variant="text" size="large" prepend-icon="mdi-github" rel="noopener">Code</VBtn>
       </div>
     </VCol>
 
     <VCol cols="12" md="5">
-      <VCard v-if="session.profile" title="Account in uso" prepend-icon="mdi-account-circle-outline">
+      <VCard v-if="session.profile" title="Account in use" prepend-icon="mdi-account-circle-outline">
         <VCardText v-if="inUse">
           <div class="text-subtitle-1 font-weight-medium">{{ inUse.name }}</div>
           <div class="mono text-body-2 mb-2">{{ inUse.address }}</div>
           <div class="text-h5">{{ balance || '…' }} <span class="text-body-1">ETH</span></div>
         </VCardText>
         <VCardText v-else>
-          Nessun account ancora: creane uno dalla pagina del wallet.
+          No accounts yet: create one from the wallet page.
         </VCardText>
         <VCardActions>
-          <VBtn to="/wallet">Gestisci</VBtn>
-          <VBtn :href="FAUCET_URL" rel="noopener" prepend-icon="mdi-water-outline">ETH di prova</VBtn>
+          <VBtn to="/wallet">Manage</VBtn>
+          <VBtn :href="FAUCET_URL" rel="noopener" prepend-icon="mdi-water-outline">Test ETH</VBtn>
         </VCardActions>
       </VCard>
-      <VCard v-else variant="tonal" title="Come funziona">
+      <VCard v-else variant="tonal" title="How it works">
         <VCardText>
           <ol class="pl-4">
-            <li>Accedi o registrati sul server di autenticazione (OAuth2 + PKCE).</li>
-            <li>La web app riceve il tuo wallet cifrato insieme al profilo.</li>
-            <li>Lo decifri nel browser con la password solo quando serve: per creare, importare o vedere una chiave.</li>
+            <li>Log in or sign up on the authorization server (OAuth2 + PKCE).</li>
+            <li>The web app receives your encrypted wallet together with the profile.</li>
+            <li>You decrypt it in the browser with the password only when needed: to create, import or show a key.</li>
           </ol>
         </VCardText>
       </VCard>

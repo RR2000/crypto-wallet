@@ -1,5 +1,5 @@
-# Tutto in locale con un comando: docker compose up --build, poi http://127.0.0.1:8082
-# (127.0.0.1 e non localhost: il server di autenticazione non accetta "localhost" nei redirect URI, RFC 8252)
+# Everything locally with one command: docker compose up --build, then http://127.0.0.1:8082
+# (127.0.0.1, not localhost: the authorization server does not accept "localhost" in redirect URIs, RFC 8252)
 services:
   auth:
     build: auth-server

@@ -21,7 +21,7 @@ const vuetify = createVuetify({
   },
 })
 
-// la pagina di ritorno dal login gestisce da se' la sessione
+// the page the login returns to handles the session by itself
 if (window.location.pathname !== '/callback') void restore()
 
 createApp(App).use(router).use(vuetify).mount('#app')

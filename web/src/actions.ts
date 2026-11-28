@@ -1,14 +1,14 @@
-// Operazioni sul wallet che toccano le chiavi: si verifica la password sul server, si decifra nel browser,
-// si modifica, si cifra di nuovo e si salva. Le chiavi private non lasciano mai il browser in chiaro; la password
-// va al server solo per la verifica (su HTTPS, come in un normale login).
-// Un account cifrato con un'altra password (dopo un "password dimenticata") resta bloccato ma non si perde mai.
+// Wallet operations that touch the keys: the password is checked on the server, the wallet is decrypted in the
+// browser, changed, encrypted again and saved. Private keys never leave the browser in clear text; the password
+// goes to the server only to be checked (over HTTPS, as in an ordinary login).
+// An account encrypted with another password (after a "forgot password") stays locked but is never lost.
 import { changePassword, refresh, resetPassword, saveWallet, session, setPassword, verifyPassword } from './auth'
 import { openAll, sealAll, slotAddress, type Slot } from './wallet'
 import { canResetWithoutOld, WrongPasswordError } from './passwordHelp'
 import { decryptKeystoreJson } from 'ethers'
 
 export async function unlock(password: string): Promise<Slot[]> {
-  if (!session.profile?.hasPassword) throw new Error('Prima scegli una password nella pagina Account: protegge le chiavi del wallet.')
+  if (!session.profile?.hasPassword) throw new Error('First choose a password on the Account page: it protects the wallet keys.')
   if (!(await verifyPassword(password))) throw new WrongPasswordError(canResetWithoutOld(session.profile))
   const slots = await openAll(session.wallet, password)
   session.locked = slots.filter((s) => !s.account).map(slotAddress)
@@ -29,28 +29,28 @@ export async function renameAndSelect(names: string[], inUse: number): Promise<v
   await saveWallet({ ...session.wallet, names, inUse })
 }
 
-/** Cambia la password e cifra di nuovo con quella nuova gli account che si aprono (i bloccati restano come sono). */
+/** Changes the password and encrypts the accounts that open again with the new one (locked ones stay as they are). */
 export async function changeAccountPassword(currentPassword: string, newPassword: string): Promise<void> {
   const slots = await unlock(currentPassword)
   const keystores = await sealAll(slots.map((s) => (s.account ? { account: s.account } : s)), newPassword)
-  if (!(await changePassword(currentPassword, newPassword))) throw new Error('Password attuale errata.')
+  if (!(await changePassword(currentPassword, newPassword))) throw new Error('Wrong current password.')
   await saveWallet({ ...session.wallet, keystores })
 }
 
-/** Prima password di un account arrivato da GitHub. */
+/** First password of an account that came from GitHub. */
 export async function chooseFirstPassword(password: string): Promise<void> {
-  if (!(await setPassword(password))) throw new Error('L\'account ha già una password.')
+  if (!(await setPassword(password))) throw new Error('The account already has a password.')
   await refresh()
 }
 
-/** Password dimenticata, dopo il login con GitHub: password nuova, il wallet non si tocca. */
+/** Forgotten password, after the GitHub login: a new password, the wallet is not touched. */
 export async function resetForgottenPassword(password: string): Promise<void> {
-  if (!(await resetPassword(password))) throw new Error('Per scegliere una password nuova senza la vecchia, esci e rientra con GitHub.')
+  if (!(await resetPassword(password))) throw new Error('To choose a new password without the old one, log out and sign in again with GitHub.')
   await refresh()
   session.locked = session.wallet.keystores.map((k) => slotAddress({ keystore: k }))
 }
 
-/** Riapre con una vecchia password gli account bloccati e li cifra con quella attuale. */
+/** Opens the locked accounts with an old password and encrypts them with the current one. */
 export async function recoverLocked(oldPassword: string, currentPassword: string): Promise<number> {
   const slots = await unlock(currentPassword)
   let recovered = 0
@@ -62,10 +62,10 @@ export async function recoverLocked(oldPassword: string, currentPassword: string
       s.keystore = undefined
       recovered++
     } catch {
-      // non e' questa la sua password: resta bloccato
+      // this is not its password: it stays locked
     }
   }
-  if (recovered === 0) throw new Error('Nessun account bloccato si apre con questa password.')
+  if (recovered === 0) throw new Error('No locked account opens with this password.')
   await saveWallet({ ...session.wallet, keystores: await sealAll(slots, currentPassword) })
   session.locked = slots.filter((s) => !s.account).map(slotAddress)
   return recovered

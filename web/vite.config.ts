@@ -2,8 +2,8 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 import vuetify from 'vite-plugin-vuetify'
 
-// In sviluppo il server di autenticazione gira su :9000 e la web app lo vede su /auth dello stesso origin,
-// come in produzione (dove ci pensa il reverse proxy): niente CORS, niente cookie tra domini diversi.
+// In development the authorization server runs on :9000 and the web app sees it on /auth of the same origin,
+// as in production (where the reverse proxy takes care of it): no CORS, no cookies across different domains.
 export default defineConfig({
   plugins: [vue(), vuetify({ autoImport: true })],
   server: {
