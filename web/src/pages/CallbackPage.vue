@@ -21,8 +21,8 @@ onMounted(async () => {
 <template>
   <div class="text-center py-16">
     <template v-if="error">
-      <VAlert type="error" :text="`Accesso non riuscito: ${error}`" class="mb-4 text-left" />
-      <VBtn to="/">Torna alla home</VBtn>
+      <VAlert type="error" :text="`Login failed: ${error}`" class="mb-4 text-left" />
+      <VBtn to="/">Back to home</VBtn>
     </template>
     <VProgressCircular v-else indeterminate color="primary" />
   </div>

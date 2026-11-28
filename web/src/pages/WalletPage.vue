@@ -7,7 +7,7 @@ import { FORGOT_PASSWORD_LINK, offersReset } from '../passwordHelp'
 import { EXPLORER_URL, FAUCET_URL, NETWORK_NAME } from '../config'
 import { addressOf, balanceOf, fromMnemonic, fromPrivateKey, newAccount, slotAddress } from '../wallet'
 
-const LOCKED_TEXT = 'Questo account è cifrato con una password di prima: si riapre da Account, con la vecchia password.'
+const LOCKED_TEXT = 'This account is encrypted with an earlier password: open it again from Account, with the old password.'
 
 type Pending =
   | { kind: 'create' }
@@ -18,7 +18,7 @@ type Pending =
 
 const busy = ref(false)
 const error = ref('')
-// password rifiutata a chi e' entrato con GitHub: sotto l'errore il pulsante per sceglierne una nuova
+// password rejected for whoever signed in with GitHub: under the error, the button to choose a new one
 const forgotOffer = ref(false)
 const done = ref('')
 const pending = ref<Pending | null>(null)
@@ -39,17 +39,17 @@ watch(() => session.wallet, async (w) => {
   for (const a of accounts.value) {
     if (balances.value[a.address] === undefined) {
       balances.value[a.address] = '…'
-      balances.value[a.address] = await balanceOf(a.address).catch(() => 'n/d')
+      balances.value[a.address] = await balanceOf(a.address).catch(() => 'n/a')
     }
   }
 }, { immediate: true })
 
 const dialogTitle = computed(() => {
   switch (pending.value?.kind) {
-    case 'create': return 'Nuovo account'
-    case 'delete': return 'Eliminare l\'account?'
-    case 'show': return 'Mostrare la chiave privata?'
-    default: return 'Importa account'
+    case 'create': return 'New account'
+    case 'delete': return 'Delete the account?'
+    case 'show': return 'Show the private key?'
+    default: return 'Import account'
   }
 })
 
@@ -90,14 +90,14 @@ async function onPassword(password: string): Promise<void> {
     return
   }
   if (p.kind === 'create') {
-    await run('Account creato.', () => editAccounts(password, (list, n) => { list.push({ account: newAccount() }); n.push(`Account ${list.length}`) }))
+    await run('Account created.', () => editAccounts(password, (list, n) => { list.push({ account: newAccount() }); n.push(`Account ${list.length}`) }))
   } else if (p.kind === 'delete') {
-    await run('Account eliminato.', () => editAccounts(password, (list, n) => { list.splice(p.index, 1); n.splice(p.index, 1) }))
+    await run('Account deleted.', () => editAccounts(password, (list, n) => { list.splice(p.index, 1); n.splice(p.index, 1) }))
   } else {
     const account = p.kind === 'privateKey' ? () => fromPrivateKey(privateKeyInput.value) : () => fromMnemonic(mnemonicInput.value, mnemonicIndex.value)
-    await run('Account importato.', () => editAccounts(password, (list, n) => {
+    await run('Account imported.', () => editAccounts(password, (list, n) => {
       const a = account()
-      if (list.some((s) => slotAddress(s) === a.address)) throw new Error('Questo account è già nel wallet.')
+      if (list.some((s) => slotAddress(s) === a.address)) throw new Error('This account is already in the wallet.')
       list.push({ account: a })
       n.push(`Account ${list.length}`)
     }))
@@ -108,7 +108,7 @@ async function onPassword(password: string): Promise<void> {
 }
 
 function saveNames(): Promise<void> {
-  return run('Nomi salvati.', () => renameAndSelect(names.value.map((n, i) => n.trim() || `Account ${i + 1}`), session.wallet.inUse))
+  return run('Names saved.', () => renameAndSelect(names.value.map((n, i) => n.trim() || `Account ${i + 1}`), session.wallet.inUse))
 }
 
 function select(index: number): Promise<void> {
@@ -119,34 +119,34 @@ function select(index: number): Promise<void> {
 <template>
   <div v-if="!session.ready" class="text-center py-16"><VProgressCircular indeterminate color="primary" /></div>
 
-  <VCard v-else-if="!session.profile" title="Il mio wallet" class="mx-auto" max-width="32rem">
-    <VCardText>Accedi per vedere e gestire i tuoi account.</VCardText>
-    <VCardActions><VBtn color="primary" variant="flat" @click="login">Accedi</VBtn></VCardActions>
+  <VCard v-else-if="!session.profile" title="My wallet" class="mx-auto" max-width="32rem">
+    <VCardText>Log in to see and manage your accounts.</VCardText>
+    <VCardActions><VBtn color="primary" variant="flat" @click="login">Log in</VBtn></VCardActions>
   </VCard>
 
   <template v-else>
     <div class="d-flex flex-wrap align-center ga-2 mb-4">
-      <h1 class="text-h5 font-weight-bold mr-auto">Il mio wallet</h1>
+      <h1 class="text-h5 font-weight-bold mr-auto">My wallet</h1>
       <VChip prepend-icon="mdi-lan" variant="tonal">{{ NETWORK_NAME }}</VChip>
-      <VBtn :href="FAUCET_URL" rel="noopener" variant="text" prepend-icon="mdi-water-outline">ETH di prova</VBtn>
+      <VBtn :href="FAUCET_URL" rel="noopener" variant="text" prepend-icon="mdi-water-outline">Test ETH</VBtn>
     </div>
 
     <VAlert v-if="!session.profile.hasPassword" type="info" variant="tonal" class="mb-4">
-      Sei entrato con GitHub: prima di creare o importare account scegli una password. Cifra le chiavi nel browser,
-      il server non le vede mai.
-      <div class="mt-3"><VBtn to="/account" color="primary" variant="flat">Scegli la password</VBtn></div>
+      You signed in with GitHub: before creating or importing accounts, choose a password. It encrypts the keys in the
+      browser, the server never sees them.
+      <div class="mt-3"><VBtn to="/account" color="primary" variant="flat">Choose the password</VBtn></div>
     </VAlert>
     <VAlert v-if="error" type="error" closable class="mb-4" @click:close="error = ''">
       {{ error }}
       <div v-if="forgotOffer" class="mt-3">
-        <VBtn :to="FORGOT_PASSWORD_LINK" variant="outlined" prepend-icon="mdi-lock-question">Password dimenticata</VBtn>
+        <VBtn :to="FORGOT_PASSWORD_LINK" variant="outlined" prepend-icon="mdi-lock-question">Forgot password</VBtn>
       </div>
     </VAlert>
     <VAlert v-if="done" type="success" :text="done" closable class="mb-4" @click:close="done = ''" />
 
     <VCard class="mb-6">
       <VCardText v-if="accounts.length === 0" class="text-body-1">
-        Il wallet è vuoto: crea un account nuovo o importane uno qui sotto.
+        The wallet is empty: create a new account or import one below.
       </VCardText>
       <VList v-else lines="three" class="py-0">
         <template v-for="a in accounts" :key="a.address">
@@ -157,23 +157,23 @@ function select(index: number): Promise<void> {
                 :icon="a.index === session.wallet.inUse ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank'"
                 :color="a.index === session.wallet.inUse ? 'primary' : undefined"
                 variant="text"
-                :aria-label="`Usa ${names[a.index]}`"
+                :aria-label="`Use ${names[a.index]}`"
                 :disabled="busy"
                 @click="select(a.index)"
               />
             </template>
-            <VTextField v-model="names[a.index]" label="Nome" hide-details density="compact" class="mb-2" style="max-width: 20rem" />
+            <VTextField v-model="names[a.index]" label="Name" hide-details density="compact" class="mb-2" style="max-width: 20rem" />
             <div class="mono text-body-2">
               <a :href="EXPLORER_URL + a.address" rel="noopener" class="text-medium-emphasis">{{ a.address }}</a>
             </div>
             <div class="text-subtitle-1 font-weight-medium">{{ balances[a.address] ?? '…' }} ETH</div>
             <VChip v-if="session.locked.includes(a.address)" size="small" prepend-icon="mdi-lock-outline" class="mt-1" to="/account">
-              Bloccato: cifrato con una password di prima
+              Locked: encrypted with an earlier password
             </VChip>
             <template #append>
               <div class="d-flex flex-column flex-sm-row">
-                <VBtn icon="mdi-eye-outline" variant="text" aria-label="Mostra chiave privata" :disabled="busy" @click="ask({ kind: 'show', index: a.index })" />
-                <VBtn icon="mdi-delete-outline" variant="text" color="error" aria-label="Elimina account" :disabled="busy" @click="ask({ kind: 'delete', index: a.index })" />
+                <VBtn icon="mdi-eye-outline" variant="text" aria-label="Show private key" :disabled="busy" @click="ask({ kind: 'show', index: a.index })" />
+                <VBtn icon="mdi-delete-outline" variant="text" color="error" aria-label="Delete account" :disabled="busy" @click="ask({ kind: 'delete', index: a.index })" />
               </div>
             </template>
           </VListItem>
@@ -181,30 +181,30 @@ function select(index: number): Promise<void> {
       </VList>
       <VDivider />
       <VCardActions class="flex-wrap ga-2 pa-4">
-        <VBtn color="primary" variant="flat" prepend-icon="mdi-plus" :loading="busy" @click="ask({ kind: 'create' })">Nuovo account</VBtn>
-        <VBtn v-if="namesChanged" prepend-icon="mdi-content-save-outline" :disabled="busy" @click="saveNames">Salva i nomi</VBtn>
+        <VBtn color="primary" variant="flat" prepend-icon="mdi-plus" :loading="busy" @click="ask({ kind: 'create' })">New account</VBtn>
+        <VBtn v-if="namesChanged" prepend-icon="mdi-content-save-outline" :disabled="busy" @click="saveNames">Save the names</VBtn>
       </VCardActions>
     </VCard>
 
     <VRow>
       <VCol cols="12" md="6">
-        <VCard title="Importa una chiave privata" prepend-icon="mdi-key-outline">
+        <VCard title="Import a private key" prepend-icon="mdi-key-outline">
           <VCardText>
-            <VTextField v-model="privateKeyInput" label="Chiave privata (0x…)" autocomplete="off" class="mono" />
+            <VTextField v-model="privateKeyInput" label="Private key (0x…)" autocomplete="off" class="mono" />
           </VCardText>
           <VCardActions>
-            <VBtn :disabled="!privateKeyInput || busy" @click="ask({ kind: 'privateKey' })">Importa</VBtn>
+            <VBtn :disabled="!privateKeyInput || busy" @click="ask({ kind: 'privateKey' })">Import</VBtn>
           </VCardActions>
         </VCard>
       </VCol>
       <VCol cols="12" md="6">
-        <VCard title="Importa da frase mnemonica" prepend-icon="mdi-text-box-outline">
+        <VCard title="Import from a mnemonic phrase" prepend-icon="mdi-text-box-outline">
           <VCardText>
-            <VTextarea v-model="mnemonicInput" label="Frase di 12 o 24 parole" rows="2" auto-grow variant="outlined" autocomplete="off" />
-            <VTextField v-model.number="mnemonicIndex" label="Numero dell'account (0 = il primo)" type="number" min="0" />
+            <VTextarea v-model="mnemonicInput" label="Phrase of 12 or 24 words" rows="2" auto-grow variant="outlined" autocomplete="off" />
+            <VTextField v-model.number="mnemonicIndex" label="Account number (0 = the first)" type="number" min="0" />
           </VCardText>
           <VCardActions>
-            <VBtn :disabled="!mnemonicInput || busy" @click="ask({ kind: 'mnemonic' })">Importa</VBtn>
+            <VBtn :disabled="!mnemonicInput || busy" @click="ask({ kind: 'mnemonic' })">Import</VBtn>
           </VCardActions>
         </VCard>
       </VCol>
@@ -214,14 +214,14 @@ function select(index: number): Promise<void> {
       v-model="dialog"
       :title="dialogTitle"
       :danger="pending?.kind === 'delete' || pending?.kind === 'show'"
-      :text="pending?.kind === 'show' ? 'Chi ha la chiave privata controlla l\'account: non mostrarla davanti ad altri.' : undefined"
+      :text="pending?.kind === 'show' ? 'Whoever has the private key controls the account: do not show it in front of others.' : undefined"
       @confirm="onPassword"
     />
 
     <VDialog :model-value="!!shownKey" max-width="36rem" @update:model-value="shownKey = ''">
-      <VCard title="Chiave privata">
+      <VCard title="Private key">
         <VCardText class="mono">{{ shownKey }}</VCardText>
-        <VCardActions><VSpacer /><VBtn @click="shownKey = ''">Chiudi</VBtn></VCardActions>
+        <VCardActions><VSpacer /><VBtn @click="shownKey = ''">Close</VBtn></VCardActions>
       </VCard>
     </VDialog>
 

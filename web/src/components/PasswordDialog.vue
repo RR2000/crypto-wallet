@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Chiede la password dell'account prima di un'operazione che tocca le chiavi.
+// Asks for the account password before an operation that touches the keys.
 import { computed, ref, watch } from 'vue'
 import { session } from '../auth'
 import { canResetWithoutOld, FORGOT_PASSWORD_LINK } from '../passwordHelp'
@@ -10,7 +10,7 @@ const emit = defineEmits<{ confirm: [password: string] }>()
 
 const password = ref('')
 const visible = ref(false)
-// entrato con GitHub: se non ricorda la password puo' sceglierne una nuova senza la vecchia
+// signed in with GitHub: if they do not remember the password they can choose a new one without the old one
 const forgotLink = computed(() => canResetWithoutOld(session.profile))
 
 watch(open, (v) => {
@@ -37,21 +37,21 @@ function confirm(): void {
           v-model="password"
           :type="visible ? 'text' : 'password'"
           :append-inner-icon="visible ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-          label="Password dell'account"
+          label="Account password"
           autocomplete="current-password"
           autofocus
           @click:append-inner="visible = !visible"
           @keydown.enter="confirm"
         />
         <div v-if="forgotLink" class="text-body-2">
-          <RouterLink :to="FORGOT_PASSWORD_LINK" @click="open = false">Password dimenticata?</RouterLink>
-          <span class="text-medium-emphasis"> Sei entrato con GitHub: puoi sceglierne una nuova senza perdere gli account.</span>
+          <RouterLink :to="FORGOT_PASSWORD_LINK" @click="open = false">Forgot password?</RouterLink>
+          <span class="text-medium-emphasis"> You signed in with GitHub: you can choose a new one without losing the accounts.</span>
         </div>
       </VCardText>
       <VCardActions>
         <VSpacer />
-        <VBtn @click="open = false">Annulla</VBtn>
-        <VBtn :color="danger ? 'error' : 'primary'" variant="flat" :disabled="!password" @click="confirm">Conferma</VBtn>
+        <VBtn @click="open = false">Cancel</VBtn>
+        <VBtn :color="danger ? 'error' : 'primary'" variant="flat" :disabled="!password" @click="confirm">Confirm</VBtn>
       </VCardActions>
     </VCard>
   </VDialog>

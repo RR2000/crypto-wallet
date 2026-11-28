@@ -1,5 +1,5 @@
-// Il wallet dell'utente: gli account sono keystore V3 cifrati nel browser con la password dell'account,
-// il server conserva solo questo JSON cifrato. Formato salvato: [keystore[], nomi[], indice in uso].
+// The user's wallet: the accounts are V3 keystores encrypted in the browser with the account password,
+// the server keeps only this encrypted JSON. Stored format: [keystore[], names[], index in use].
 import {
   decryptKeystoreJson,
   encryptKeystoreJson,
@@ -28,7 +28,7 @@ export interface Account {
   privateKey: string
 }
 
-/** scrypt piu' leggero del default di ethers: cifrare e decifrare piu' account resta veloce anche sul telefono */
+/** scrypt lighter than the ethers default: encrypting and decrypting several accounts stays fast even on a phone */
 const SCRYPT = { N: 1 << 14, r: 8, p: 1 }
 
 export function parseWallet(claim: unknown): StoredWallet {
@@ -67,9 +67,9 @@ export async function decryptAll(w: StoredWallet, password: string): Promise<Acc
 }
 
 /**
- * Un posto del wallet: keystore cifrato, account in chiaro, o entrambi.
- * Solo keystore = account bloccato: cifrato con un'altra password (una vecchia), resta li' finche' non torna in mente.
- * Solo account = da cifrare al salvataggio.
+ * A slot of the wallet: encrypted keystore, clear-text account, or both.
+ * Keystore only = locked account: encrypted with another (old) password, it stays there until the password comes back to mind.
+ * Account only = to be encrypted on save.
  */
 export interface Slot {
   keystore?: Keystore
@@ -80,7 +80,7 @@ export function slotAddress(s: Slot): string {
   return s.account?.address ?? addressOf(s.keystore!)
 }
 
-/** Apre i keystore che si aprono con questa password; gli altri restano bloccati, mai buttati. */
+/** Opens the keystores that open with this password; the others stay locked, never thrown away. */
 export async function openAll(w: StoredWallet, password: string): Promise<Slot[]> {
   return Promise.all(
     w.keystores.map(async (keystore) => {
@@ -94,7 +94,7 @@ export async function openAll(w: StoredWallet, password: string): Promise<Slot[]
   )
 }
 
-/** Cifra solo i posti senza keystore; gli altri (anche quelli bloccati) restano com'erano. */
+/** Encrypts only the slots without a keystore; the others (locked ones included) stay as they were. */
 export async function sealAll(slots: Slot[], password: string): Promise<Keystore[]> {
   return Promise.all(slots.map(async (s) => s.keystore ?? (await encryptAll([s.account!], password))[0]))
 }
@@ -116,7 +116,7 @@ export function fromPrivateKey(key: string): Account {
   return { address: w.address, privateKey: w.privateKey }
 }
 
-/** Account BIP-44 standard di Ethereum (m/44'/60'/0'/0/i) dalla frase mnemonica */
+/** Standard Ethereum BIP-44 account (m/44'/60'/0'/0/i) from the mnemonic phrase */
 export function fromMnemonic(phrase: string, index = 0): Account {
   const w = HDNodeWallet.fromMnemonic(Mnemonic.fromPhrase(phrase.trim().toLowerCase().replace(/\s+/g, ' ')), `m/44'/60'/0'/0/${index}`)
   return { address: w.address, privateKey: w.privateKey }

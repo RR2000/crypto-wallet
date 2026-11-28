@@ -18,18 +18,18 @@ function toggleTheme(): void {
         </RouterLink>
       </VAppBarTitle>
       <template v-if="session.profile">
-        <VBtn to="/wallet" prepend-icon="mdi-wallet-outline" class="d-none d-sm-flex">Il mio wallet</VBtn>
-        <VBtn to="/wallet" icon="mdi-wallet-outline" class="d-sm-none" aria-label="Il mio wallet" />
+        <VBtn to="/wallet" prepend-icon="mdi-wallet-outline" class="d-none d-sm-flex">My wallet</VBtn>
+        <VBtn to="/wallet" icon="mdi-wallet-outline" class="d-sm-none" aria-label="My wallet" />
         <VBtn to="/account" prepend-icon="mdi-account-cog-outline" class="d-none d-sm-flex">Account</VBtn>
         <VBtn to="/account" icon="mdi-account-cog-outline" class="d-sm-none" aria-label="Account" />
       </template>
       <VBtn
         :icon="theme.global.current.value.dark ? 'mdi-weather-sunny' : 'mdi-weather-night'"
-        aria-label="Tema chiaro o scuro"
+        aria-label="Light or dark theme"
         @click="toggleTheme"
       />
-      <VBtn v-if="session.profile" icon="mdi-logout" aria-label="Esci" @click="logout" />
-      <VBtn v-else-if="session.ready" color="primary" variant="flat" class="mr-2" @click="login">Accedi</VBtn>
+      <VBtn v-if="session.profile" icon="mdi-logout" aria-label="Log out" @click="logout" />
+      <VBtn v-else-if="session.ready" color="primary" variant="flat" class="mr-2" @click="login">Log in</VBtn>
     </VAppBar>
 
     <VMain>
@@ -39,7 +39,7 @@ function toggleTheme(): void {
     </VMain>
 
     <VFooter class="justify-center text-medium-emphasis text-caption">
-      Progetto di tesi, Università di Torino ·&nbsp;<a :href="REPO_URL" rel="noopener">codice su GitHub</a>
+      Thesis project, University of Turin ·&nbsp;<a :href="REPO_URL" rel="noopener">code on GitHub</a>
     </VFooter>
   </VApp>
 </template>
@@ -53,7 +53,7 @@ function toggleTheme(): void {
 .page {
   max-width: 64rem;
 }
-/* le card raggiunte con un #ancora non finiscono sotto la barra in alto */
+/* cards reached through an #anchor do not end up under the top bar */
 .scroll-target {
   scroll-margin-top: 5rem;
 }

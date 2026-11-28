@@ -1,5 +1,5 @@
-// Login OpenID Connect con il server di autenticazione (Authorization Code + PKCE, client pubblico)
-// e chiamate all'API del wallet con l'access token.
+// OpenID Connect login with the authorization server (Authorization Code + PKCE, public client)
+// and calls to the wallet API with the access token.
 import { UserManager, type User } from 'oidc-client-ts'
 import { reactive } from 'vue'
 import { AUTH_URL, CLIENT_ID } from './config'
@@ -20,9 +20,9 @@ export interface Profile {
   email: string
   firstName: string
   lastName: string
-  /** false per un account arrivato da GitHub che non ha ancora scelto la password (che cifra il wallet) */
+  /** false for an account that came from GitHub and has not chosen its password yet (the one that encrypts the wallet) */
   hasPassword: boolean
-  /** come si e' entrati: "github" permette di scegliere una password nuova senza la vecchia */
+  /** how the user signed in: "github" allows choosing a new password without the old one */
   login: string
 }
 
@@ -30,7 +30,7 @@ export const session = reactive({
   ready: false,
   profile: null as Profile | null,
   wallet: parseWallet(null) as StoredWallet,
-  /** indirizzi che l'ultima password usata non apre: cifrati con una password vecchia */
+  /** addresses the last password used does not open: encrypted with an old password */
   locked: [] as string[],
 })
 
@@ -42,13 +42,13 @@ function apply(claims: Record<string, unknown>): void {
     firstName: String(claims.given_name ?? ''),
     lastName: String(claims.family_name ?? ''),
     hasPassword: claims.has_password !== false,
-    // e' un claim del token: userinfo non lo ripete
+    // it is a token claim: userinfo does not repeat it
     login: String(user?.profile.login ?? claims.login ?? ''),
   }
   session.wallet = parseWallet(claims.wallet)
 }
 
-/** All'avvio: riprende la sessione se c'e' un token ancora valido. */
+/** At startup: resumes the session if there is a token that is still valid. */
 export async function restore(): Promise<void> {
   try {
     user = await manager.getUser()
@@ -82,7 +82,7 @@ export async function logout(): Promise<void> {
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   if (!user || user.expired) {
     await login()
-    throw new Error('Sessione scaduta: accedi di nuovo.')
+    throw new Error('Session expired: log in again.')
   }
   return fetch(`${AUTH_URL}${path}`, {
     ...init,
@@ -94,7 +94,7 @@ function form(data: Record<string, string>): RequestInit {
   return { method: 'POST', body: new URLSearchParams(data) }
 }
 
-/** Rilegge profilo e wallet dal server (userinfo), dopo ogni modifica. */
+/** Reads the profile and the wallet again from the server (userinfo), after every change. */
 export async function refresh(): Promise<void> {
   const r = await call('/userinfo')
   if (!r.ok) throw new Error(`userinfo: ${r.status}`)
@@ -108,7 +108,7 @@ export async function verifyPassword(password: string): Promise<boolean> {
 
 export async function saveWallet(w: StoredWallet): Promise<void> {
   const r = await call('/api/wallet', form({ wallet: serializeWallet(w) }))
-  if (!r.ok) throw new Error(`salvataggio del wallet non riuscito (${r.status})`)
+  if (!r.ok) throw new Error(`saving the wallet failed (${r.status})`)
   await refresh()
 }
 
@@ -122,13 +122,13 @@ export async function setPassword(newPassword: string): Promise<boolean> {
   return r.status === 204
 }
 
-/** Cosa offre il server: "Accedi con GitHub" e la password dimenticata via email (link nella pagina di accesso). */
+/** What the server offers: "Sign in with GitHub" and the forgotten password by email (link on the login page). */
 export async function features(): Promise<{ github: boolean; passwordReset: boolean }> {
   try {
     const r = await fetch(`${AUTH_URL}/features`)
     if (r.ok) return await r.json()
   } catch {
-    // server non raggiungibile: non si propone niente
+    // server not reachable: nothing is offered
   }
   return { github: false, passwordReset: false }
 }
