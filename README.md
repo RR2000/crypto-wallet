@@ -79,6 +79,19 @@ migrations, before serving requests, the server copies users and authorities fro
 only if the destination is empty, and logs the counts (`wallet import: ...`), never the rows. Later restarts with
 the variable still set do nothing.
 
+## Thesis version
+
+The code as it was for the thesis, with its own login server (email and password, GitHub, password reset by
+email), stays at the tag [`tesi-2023`](https://github.com/RR2000/crypto-wallet/tree/tesi-2023), also after the move
+of the live demo to the single login of raoulrondinella.dev:
+
+```sh
+git clone https://github.com/RR2000/crypto-wallet.git
+cd crypto-wallet
+git checkout tesi-2023
+docker compose up --build   # then http://127.0.0.1:8082
+```
+
 ## What changed since the thesis
 
 The thesis version (early 2023) was brought back to life in 2026 with the smallest set of changes that makes it
