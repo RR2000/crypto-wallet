@@ -3,6 +3,11 @@ package com.rondinella.authorizationserver.singlelogin;
 import com.rondinella.authorizationserver.usermanaging.CryptoUserDatabase;
 import com.rondinella.authorizationserver.usermanaging.CryptoUserDetailsService;
 import com.rondinella.authorizationserver.usermanaging.CryptoUserDetailsService.IdpLink;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
@@ -54,7 +59,12 @@ public class ZitadelUserService implements OAuth2UserService<OidcUserRequest, Oi
     if (!user.isEnabled() || !user.isAccountNonLocked() || user.isDemo()) {
       throw error(DISABLED, "Account disabled.");
     }
-    return new LocalOidcUser(user.getAuthorities(), token, user.getEmail());
+    // Spring Security 7 takes auth_time of our id token from a factor authority: the OpenID Connect login does not add
+    // one (the plain OAuth2 login of GitHub does), and without it the token endpoint fails
+    List<GrantedAuthority> authorities = new ArrayList<>(user.getAuthorities());
+    authorities.add(FactorGrantedAuthority.withAuthority(FactorGrantedAuthority.AUTHORIZATION_CODE_AUTHORITY)
+        .issuedAt(Instant.now()).build());
+    return new LocalOidcUser(authorities, token, user.getEmail());
   }
 
   private static OAuth2AuthenticationException error(String code, String description) {

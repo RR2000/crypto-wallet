@@ -226,4 +226,38 @@ class SingleLoginTests {
   void theDemoIsOffUnlessTurnedOn() throws Exception {
     mvc.perform(post("/demo").header("Origin", "http://127.0.0.1:5173")).andExpect(status().isNotFound());
   }
+
+  @Autowired org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService consents;
+
+  @Test
+  void aZitadelSessionGetsTokensFromTheWalletServer() throws Exception {
+    OidcUser user = zitadelUsers.toLocalUser(idToken("sub-tokens", "tokens@example.com", true));
+    var session = new org.springframework.mock.web.MockHttpSession();
+    var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+    context.setAuthentication(new OAuth2AuthenticationToken(user, user.getAuthorities(), "zitadel"));
+    session.setAttribute("SPRING_SECURITY_CONTEXT", context);
+    consents.save(org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsent
+        .withId("wallet-web", "tokens@example.com").scope("openid").scope("profile").scope("email").scope("wallet").build());
+    String verifier = "another-verifier-of-the-test-long-enough-for-pkce-0123456789";
+    String challenge = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+        java.security.MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+    String web = "http://127.0.0.1:5173";
+    String authorize = UriComponentsBuilder.fromPath("/oauth2/authorize")
+        .queryParam("response_type", "code").queryParam("client_id", "wallet-web")
+        .queryParam("redirect_uri", web + "/callback").queryParam("scope", "openid profile email wallet")
+        .queryParam("code_challenge", challenge).queryParam("code_challenge_method", "S256").queryParam("state", "z")
+        .encode().build().toUriString();
+    String location = mvc.perform(get(URI.create(authorize)).session(session))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    assertThat(location).startsWith(web + "/callback?code=");
+    String code = UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst("code");
+    String body = mvc.perform(post("/oauth2/token")
+            .param("grant_type", "authorization_code").param("client_id", "wallet-web")
+            .param("code", code).param("redirect_uri", web + "/callback").param("code_verifier", verifier))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    String idToken = com.jayway.jsonpath.JsonPath.read(body, "$.id_token");
+    String payload = new String(java.util.Base64.getUrlDecoder().decode(idToken.split("[.]")[1]),
+        java.nio.charset.StandardCharsets.UTF_8);
+    assertThat(payload).contains("\"login\":\"zitadel\"").contains("\"sub\":\"tokens@example.com\"").contains("auth_time");
+  }
 }

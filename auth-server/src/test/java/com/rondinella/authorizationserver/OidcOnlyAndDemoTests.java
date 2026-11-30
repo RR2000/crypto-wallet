@@ -114,6 +114,19 @@ class OidcOnlyAndDemoTests {
         .andReturn().getResponse().getRedirectedUrl();
     assertThat(location).startsWith(WEB + "/callback?code=").contains("state=st");
 
+    // the web app exchanges the code (public client, PKCE) and reads the profile with the token
+    String code = org.springframework.web.util.UriComponentsBuilder.fromUriString(location).build()
+        .getQueryParams().getFirst("code");
+    MvcResult tokens = mvc.perform(post("/oauth2/token")
+            .param("grant_type", "authorization_code").param("client_id", "wallet-web")
+            .param("code", code).param("redirect_uri", WEB + "/callback").param("code_verifier", verifier))
+        .andExpect(status().isOk())
+        .andReturn();
+    String accessToken = JsonPath.read(tokens.getResponse().getContentAsString(), "$.access_token");
+    mvc.perform(get("/userinfo").header("Authorization", "Bearer " + accessToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.wallet").value("[[],[],[]]"));
+
     CryptoUserDatabase sandbox = repository.findAll().stream()
         .filter(u -> u.isDemo() && users.passwordMatches(u.getEmail(), passphrase)).findFirst().orElseThrow();
     assertThat(sandbox.getEmail()).matches("demo-[a-z2-9]{10}@demo\\.invalid");

@@ -6,7 +6,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.net.URI;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -81,8 +86,11 @@ public class DemoController {
     request.getSession(true);
     CryptoUserPrincipal principal = new CryptoUserPrincipal(sandbox.user());
     SecurityContext context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null,
-        principal.getAuthorities()));
+    // the moment of the sign-in, as a factor authority: Spring Security 7 reads auth_time of the id token from it
+    List<GrantedAuthority> authorities = new ArrayList<>(principal.getAuthorities());
+    authorities.add(FactorGrantedAuthority.withAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY)
+        .issuedAt(Instant.now()).build());
+    context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities));
     SecurityContextHolder.setContext(context);
     contexts.saveContext(context, request, response);
     return ResponseEntity.ok()
