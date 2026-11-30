@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { features, login, logout, session } from '../auth'
 import { changeAccountPassword, chooseFirstPassword, recoverLocked, resetForgottenPassword } from '../actions'
-import { FORGOT_PASSWORD_LINK, offersReset } from '../passwordHelp'
+import { FORGOT_PASSWORD_LINK, LOGINS_WITH_PROOF, offersReset } from '../passwordHelp'
 
 const MIN = 8
 const visible = ref(false)
@@ -18,18 +18,26 @@ const changing = reactive(empty())
 const forgot = reactive(empty())
 const old = reactive(empty())
 
-const fromGitHub = computed(() => session.profile?.login === 'github')
-// forgotten password by email: only if the server can send mail
+// signed in with GitHub or the single login: a new passphrase without the old one is allowed
+const withProof = computed(() => LOGINS_WITH_PROOF.includes(session.profile?.login ?? ''))
+const signedInWith = computed(() => ({ github: 'GitHub', zitadel: 'raoulrondinella.dev', demo: 'the demo' } as Record<string, string>)[session.profile?.login ?? ''] ?? '')
+const isDemo = computed(() => session.profile?.login === 'demo')
+// forgotten password by email: only if the server can send mail; the single login: only if the server offers it
 const byEmail = ref(false)
-onMounted(async () => { byEmail.value = (await features()).passwordReset })
+const zitadel = ref(false)
+onMounted(async () => {
+  const f = await features()
+  byEmail.value = f.passwordReset
+  zitadel.value = f.zitadel
+})
 const type = computed(() => (visible.value ? 'text' : 'password'))
 
 async function run(f: Fields, job: () => Promise<string>, checkNew = true): Promise<void> {
   error.value = ''
   forgotOffer.value = false
   done.value = ''
-  if (checkNew && f.next.length < MIN) return void (error.value = `The new password must be at least ${MIN} characters long.`)
-  if (checkNew && f.next !== f.confirm) return void (error.value = 'The two new passwords do not match.')
+  if (checkNew && f.next.length < MIN) return void (error.value = `The new passphrase must be at least ${MIN} characters long.`)
+  if (checkNew && f.next !== f.confirm) return void (error.value = 'The two new passphrases do not match.')
   busy.value = true
   try {
     done.value = await job()
@@ -42,13 +50,13 @@ async function run(f: Fields, job: () => Promise<string>, checkNew = true): Prom
   }
 }
 
-const choose = () => run(first, async () => { await chooseFirstPassword(first.next); return 'Password chosen: you can now create and import accounts.' })
-const change = () => run(changing, async () => { await changeAccountPassword(changing.current, changing.next); return 'Password changed: the wallet is now encrypted with the new one.' })
+const choose = () => run(first, async () => { await chooseFirstPassword(first.next); return 'Passphrase chosen: you can now create and import accounts.' })
+const change = () => run(changing, async () => { await changeAccountPassword(changing.current, changing.next); return 'Passphrase changed: the wallet is now encrypted with the new one.' })
 const reset = () => run(forgot, async () => {
   await resetForgottenPassword(forgot.next)
   return session.wallet.keystores.length
-    ? 'New password set. The earlier accounts stay in the wallet, locked: open them again below with the old password.'
-    : 'New password set.'
+    ? 'New passphrase set. The earlier accounts stay in the wallet, locked: open them again below with the old passphrase.'
+    : 'New passphrase set.'
 })
 const recover = () => run(old, async () => {
   const n = await recoverLocked(old.old, old.current)
@@ -71,7 +79,11 @@ const recover = () => run(old, async () => {
           <VTextField :model-value="session.profile.firstName" label="First name" readonly />
           <VTextField :model-value="session.profile.lastName" label="Last name" readonly />
           <VTextField :model-value="session.profile.email" label="Email" readonly />
-          <p v-if="fromGitHub" class="text-body-2 text-medium-emphasis">You signed in with GitHub.</p>
+          <p v-if="signedInWith" class="text-body-2 text-medium-emphasis">You signed in with {{ signedInWith }}.</p>
+          <p v-if="zitadel && session.profile.login === 'password'" class="text-body-2 text-medium-emphasis">
+            Same email on raoulrondinella.dev (verified)? Next time choose <strong>Continue with raoulrondinella.dev</strong>:
+            you land in this account with its keys, and the wallet passphrase stays your current password.
+          </p>
         </VCardText>
       </VCard>
     </VCol>
@@ -80,52 +92,53 @@ const recover = () => run(old, async () => {
       <VAlert v-if="error" type="error" closable @click:close="error = ''">
         {{ error }}
         <div v-if="forgotOffer" class="mt-3">
-          <VBtn :to="FORGOT_PASSWORD_LINK" variant="outlined" prepend-icon="mdi-lock-question">Forgot password</VBtn>
+          <VBtn :to="FORGOT_PASSWORD_LINK" variant="outlined" prepend-icon="mdi-lock-question">Forgot passphrase</VBtn>
         </div>
       </VAlert>
       <VAlert v-if="done" type="success" :text="done" closable @click:close="done = ''" />
 
-      <!-- account that came from GitHub, still without a password -->
-      <VCard v-if="!session.profile.hasPassword" title="Choose a password" prepend-icon="mdi-lock-plus-outline">
+      <!-- account that came from GitHub or the single login, still without a passphrase -->
+      <VCard v-if="!session.profile.hasPassword" title="Choose a wallet passphrase" prepend-icon="mdi-lock-plus-outline">
         <VCardText>
           <p class="text-body-2 text-medium-emphasis mb-4">
-            The password encrypts the wallet keys in the browser: the server never sees them. It also lets you sign in
-            without GitHub.
+            The passphrase encrypts the wallet keys in the browser: the server never sees them. Keep it apart from the
+            password you sign in with: without it the keys cannot be opened.
           </p>
-          <VTextField v-model="first.next" :type="type" label="Password" autocomplete="new-password" />
-          <VTextField v-model="first.confirm" :type="type" label="Repeat the password" autocomplete="new-password" />
-          <VCheckbox v-model="visible" label="Show the passwords" hide-details density="compact" />
+          <VTextField v-model="first.next" :type="type" label="Passphrase" autocomplete="new-password" />
+          <VTextField v-model="first.confirm" :type="type" label="Repeat the passphrase" autocomplete="new-password" />
+          <VCheckbox v-model="visible" label="Show the passphrases" hide-details density="compact" />
         </VCardText>
         <VCardActions>
-          <VBtn color="primary" variant="flat" :loading="busy" :disabled="!first.next || !first.confirm" @click="choose">Choose the password</VBtn>
+          <VBtn color="primary" variant="flat" :loading="busy" :disabled="!first.next || !first.confirm" @click="choose">Choose the passphrase</VBtn>
         </VCardActions>
       </VCard>
 
       <template v-else>
-        <VCard title="Change password" prepend-icon="mdi-lock-outline">
+        <VCard title="Change the wallet passphrase" prepend-icon="mdi-lock-outline">
           <VCardText>
             <p class="text-body-2 text-medium-emphasis mb-4">
-              The password also protects the wallet: when you change it, the accounts are encrypted again in the browser.
+              The passphrase protects the keys: when you change it, the accounts are encrypted again in the browser.
+              <template v-if="session.profile.login === 'password'">For this account it is also the password you sign in with.</template>
             </p>
-            <VTextField v-model="changing.current" :type="type" label="Current password" autocomplete="current-password" />
-            <VTextField v-model="changing.next" :type="type" label="New password" autocomplete="new-password" />
-            <VTextField v-model="changing.confirm" :type="type" label="Repeat the new password" autocomplete="new-password" />
-            <VCheckbox v-model="visible" label="Show the passwords" hide-details density="compact" />
+            <VTextField v-model="changing.current" :type="type" label="Current passphrase" autocomplete="current-password" />
+            <VTextField v-model="changing.next" :type="type" label="New passphrase" autocomplete="new-password" />
+            <VTextField v-model="changing.confirm" :type="type" label="Repeat the new passphrase" autocomplete="new-password" />
+            <VCheckbox v-model="visible" label="Show the passphrases" hide-details density="compact" />
           </VCardText>
           <VCardActions>
-            <VBtn color="primary" variant="flat" :loading="busy" :disabled="!changing.current || !changing.next || !changing.confirm" @click="change">Change password</VBtn>
+            <VBtn color="primary" variant="flat" :loading="busy" :disabled="!changing.current || !changing.next || !changing.confirm" @click="change">Change the passphrase</VBtn>
           </VCardActions>
         </VCard>
 
-        <VCard id="password-dimenticata" title="Forgot password" prepend-icon="mdi-lock-question" class="scroll-target">
-          <VCardText v-if="fromGitHub">
+        <VCard v-if="!isDemo" id="password-dimenticata" title="Forgot passphrase" prepend-icon="mdi-lock-question" class="scroll-target">
+          <VCardText v-if="withProof">
             <p class="text-body-2 text-medium-emphasis mb-4">
-              You signed in with GitHub, so you can choose a new password without the old one. Nothing is deleted:
-              the accounts encrypted with the old password stay in the wallet, locked, and open again below if it
-              comes back to you.
+              You signed in with {{ signedInWith }}, so you can choose a new passphrase without the old one. Nothing is
+              deleted: the accounts encrypted with the old passphrase stay in the wallet, locked, and open again below
+              if it comes back to you.
             </p>
-            <VTextField v-model="forgot.next" :type="type" label="New password" autocomplete="new-password" />
-            <VTextField v-model="forgot.confirm" :type="type" label="Repeat the new password" autocomplete="new-password" />
+            <VTextField v-model="forgot.next" :type="type" label="New passphrase" autocomplete="new-password" />
+            <VTextField v-model="forgot.confirm" :type="type" label="Repeat the new passphrase" autocomplete="new-password" />
           </VCardText>
           <VCardText v-else class="text-body-2">
             <p v-if="byEmail" class="mb-2">
@@ -133,22 +146,22 @@ const recover = () => run(old, async () => {
               to choose a new password. Nothing is deleted: the accounts encrypted with the old password stay in the
               wallet, locked, and open again below if it comes back to you.
             </p>
-            {{ byEmail ? 'Or log out' : 'Log out' }} and sign in again with <strong>Sign in with GitHub</strong>, using a GitHub account with the same
-            (verified) email: from here you can then choose a new password, without losing the accounts.
+            {{ byEmail ? 'Or log out' : 'Log out' }} and sign in again with <strong>{{ zitadel ? 'Continue with raoulrondinella.dev' : 'Sign in with GitHub' }}</strong>,
+            with the same (verified) email: from here you can then choose a new passphrase, without losing the accounts.
           </VCardText>
           <VCardActions>
-            <VBtn v-if="fromGitHub" color="primary" variant="flat" :loading="busy" :disabled="!forgot.next || !forgot.confirm" @click="reset">Set the new password</VBtn>
+            <VBtn v-if="withProof" color="primary" variant="flat" :loading="busy" :disabled="!forgot.next || !forgot.confirm" @click="reset">Set the new passphrase</VBtn>
             <VBtn v-else prepend-icon="mdi-logout" @click="logout">Log out</VBtn>
           </VCardActions>
         </VCard>
 
-        <VCard v-if="session.wallet.keystores.length" title="Unlock earlier accounts" prepend-icon="mdi-lock-open-variant-outline">
+        <VCard v-if="session.wallet.keystores.length && !isDemo" title="Unlock earlier accounts" prepend-icon="mdi-lock-open-variant-outline">
           <VCardText>
             <p class="text-body-2 text-medium-emphasis mb-4">
-              Accounts encrypted with an old password: they open with it and are encrypted again with the current password.
+              Accounts encrypted with an old passphrase: they open with it and are encrypted again with the current one.
             </p>
-            <VTextField v-model="old.old" :type="type" label="Old password" autocomplete="off" />
-            <VTextField v-model="old.current" :type="type" label="Current password" autocomplete="current-password" />
+            <VTextField v-model="old.old" :type="type" label="Old passphrase" autocomplete="off" />
+            <VTextField v-model="old.current" :type="type" label="Current passphrase" autocomplete="current-password" />
           </VCardText>
           <VCardActions>
             <VBtn :loading="busy" :disabled="!old.old || !old.current" @click="recover">Unlock</VBtn>

@@ -7,7 +7,7 @@ import { FORGOT_PASSWORD_LINK, offersReset } from '../passwordHelp'
 import { EXPLORER_URL, FAUCET_URL, NETWORK_NAME } from '../config'
 import { addressOf, balanceOf, fromMnemonic, fromPrivateKey, newAccount, slotAddress } from '../wallet'
 
-const LOCKED_TEXT = 'This account is encrypted with an earlier password: open it again from Account, with the old password.'
+const LOCKED_TEXT = 'This account is encrypted with an earlier passphrase: open it again from Account, with the old passphrase.'
 
 type Pending =
   | { kind: 'create' }
@@ -18,7 +18,7 @@ type Pending =
 
 const busy = ref(false)
 const error = ref('')
-// password rejected for whoever signed in with GitHub: under the error, the button to choose a new one
+// passphrase rejected for whoever signed in with GitHub or the single login: under the error, the button to choose a new one
 const forgotOffer = ref(false)
 const done = ref('')
 const pending = ref<Pending | null>(null)
@@ -132,14 +132,14 @@ function select(index: number): Promise<void> {
     </div>
 
     <VAlert v-if="!session.profile.hasPassword" type="info" variant="tonal" class="mb-4">
-      You signed in with GitHub: before creating or importing accounts, choose a password. It encrypts the keys in the
-      browser, the server never sees them.
-      <div class="mt-3"><VBtn to="/account" color="primary" variant="flat">Choose the password</VBtn></div>
+      Before creating or importing accounts, choose a wallet passphrase. It encrypts the keys in the browser, the
+      server never sees them.
+      <div class="mt-3"><VBtn to="/account" color="primary" variant="flat">Choose the passphrase</VBtn></div>
     </VAlert>
     <VAlert v-if="error" type="error" closable class="mb-4" @click:close="error = ''">
       {{ error }}
       <div v-if="forgotOffer" class="mt-3">
-        <VBtn :to="FORGOT_PASSWORD_LINK" variant="outlined" prepend-icon="mdi-lock-question">Forgot password</VBtn>
+        <VBtn :to="FORGOT_PASSWORD_LINK" variant="outlined" prepend-icon="mdi-lock-question">Forgot passphrase</VBtn>
       </div>
     </VAlert>
     <VAlert v-if="done" type="success" :text="done" closable class="mb-4" @click:close="done = ''" />
@@ -168,7 +168,7 @@ function select(index: number): Promise<void> {
             </div>
             <div class="text-subtitle-1 font-weight-medium">{{ balances[a.address] ?? '…' }} ETH</div>
             <VChip v-if="session.locked.includes(a.address)" size="small" prepend-icon="mdi-lock-outline" class="mt-1" to="/account">
-              Locked: encrypted with an earlier password
+              Locked: encrypted with an earlier passphrase
             </VChip>
             <template #append>
               <div class="d-flex flex-column flex-sm-row">

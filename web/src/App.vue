@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { useTheme } from 'vuetify'
-import { login, logout, session } from './auth'
-import { REPO_URL } from './config'
+import { computed } from 'vue'
+import { demoPassphrase, login, logout, session } from './auth'
+import { NETWORK_NAME, REPO_URL } from './config'
 
 const theme = useTheme()
+// a demo sandbox: a banner says what it is, how long it lasts and its passphrase
+const demo = computed(() => (session.profile?.login === 'demo' ? { passphrase: demoPassphrase() } : null))
+
 function toggleTheme(): void {
   theme.global.name.value = theme.global.current.value.dark ? 'light' : 'dark'
 }
@@ -33,6 +37,11 @@ function toggleTheme(): void {
     </VAppBar>
 
     <VMain>
+      <VAlert v-if="demo" type="info" variant="tonal" density="compact" rounded="0" class="demo-banner" icon="mdi-flask-outline">
+        Demo sandbox on {{ NETWORK_NAME }}, deleted within 24 hours: test ETH only, never a real key.
+        <span v-if="demo.passphrase">Wallet passphrase: <code class="mono">{{ demo.passphrase }}</code>.</span>
+        <a href="#" class="ml-1" @click.prevent="logout">Leave the demo</a>
+      </VAlert>
       <VContainer class="page">
         <RouterView />
       </VContainer>

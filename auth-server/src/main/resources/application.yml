@@ -43,6 +43,20 @@ wallet:
       per-email: 3
       total: 50
       window-minutes: 60
+  # single login of raoulrondinella.dev (Zitadel) upstream of this server: legacy (default, as before) | both | oidc
+  # (only Zitadel and the demo); OIDC_ISSUER e.g. https://auth.raoulrondinella.dev, OIDC_CLIENT_ID of the Zitadel app
+  # (public, PKCE; redirect <web-url>/auth/login/oauth2/code/zitadel, after the logout <web-url>/). See SingleLogin.
+  single-login:
+    mode: ${AUTH_MODE:legacy}
+    issuer: ${OIDC_ISSUER:}
+    client-id: ${OIDC_CLIENT_ID:}
+  # "Try the demo": a sandbox per visitor (DemoService), off unless DEMO_ENABLED=true
+  demo:
+    enabled: ${DEMO_ENABLED:false}
+    per-ip: ${DEMO_PER_IP:3}
+    max-active: ${DEMO_MAX_ACTIVE:50}
+    hours: ${DEMO_HOURS:24}
+    max-wallet-kb: ${DEMO_MAX_WALLET_KB:64}
   # one-off copy of users and authorities from the old H2 database (e.g. jdbc:h2:file:/data/wallet), right after
   # the migrations and only if the destination is empty: see LegacyDatabaseImport
   import:

@@ -9,7 +9,7 @@
 <body>
 <main class="box">
   <h1>Crypto Wallet</h1>
-  <p class="sub">Sign in with your email and password</p>
+  <p class="sub" th:text="${passwordLogin} ? 'Sign in to your wallet' : 'Sign in with the single login of raoulrondinella.dev'">Sign in</p>
 
   <p th:if="${param.error}" class="msg error">Wrong email or password.</p>
   <p th:if="${param.logout}" class="msg ok">You have been signed out.</p>
@@ -17,15 +17,32 @@
   <p th:if="${param.reset}" class="msg ok">Password changed: sign in with the new one. Accounts encrypted with the old
     password stay in the wallet, locked: open them again in Account with the old password.</p>
   <p th:if="${param.github}" class="msg error">Sign in with GitHub failed. The GitHub account needs a verified email.</p>
+  <th:block th:if="${param.zitadel}" th:switch="${param.zitadel[0]}">
+    <p th:case="'email-unverified'" class="msg error">The email of your raoulrondinella.dev account is not verified
+      yet: verify it there, then try again.</p>
+    <p th:case="'already-linked'" class="msg error">The wallet account with this email is already linked to another
+      raoulrondinella.dev account.</p>
+    <p th:case="'disabled'" class="msg error">This account is disabled.</p>
+    <p th:case="*" class="msg error">Sign in with raoulrondinella.dev failed: try again in a moment.</p>
+  </th:block>
 
-  <form th:action="@{/login}" method="post">
-    <label for="username">Email</label>
-    <input type="email" id="username" name="username" autocomplete="username" required autofocus>
-    <label for="password">Password</label>
-    <input type="password" id="password" name="password" autocomplete="current-password" required>
-    <button type="submit">Sign in</button>
-  </form>
-  <p th:if="${passwordReset}" class="foot"><a th:href="@{/forgotPassword}">Forgot your password?</a></p>
+  <th:block th:if="${zitadel}">
+    <a class="button" th:href="@{/oauth2/authorization/zitadel}">Continue with raoulrondinella.dev</a>
+    <p class="hint">One account for all the apps of raoulrondinella.dev. An existing wallet account with the same
+      (verified) email is yours at once, with its keys; its passphrase is the password you used here.</p>
+  </th:block>
+
+  <th:block th:if="${passwordLogin}">
+    <p th:if="${zitadel}" class="or"><span>or with the wallet's own login</span></p>
+    <form th:action="@{/login}" method="post">
+      <label for="username">Email</label>
+      <input type="email" id="username" name="username" autocomplete="username" required th:autofocus="${!zitadel}">
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+    </form>
+    <p th:if="${passwordReset}" class="foot"><a th:href="@{/forgotPassword}">Forgot your password?</a></p>
+  </th:block>
 
   <th:block th:if="${gitHub}">
     <p class="or"><span>or</span></p>
@@ -37,8 +54,15 @@
       and choose a new one: your keys stay in the wallet and open again with the old password.</p>
   </th:block>
 
-  <p class="foot">No account yet? <a th:href="@{/newUser}">Create one</a></p>
+  <th:block th:if="${demo}">
+    <p class="or"><span>just looking?</span></p>
+    <a class="button secondary" th:href="${webUrl} + '/demo'">Try the demo</a>
+    <p class="hint">A sandbox of your own on the Sepolia test network, no registration, deleted after a day.</p>
+  </th:block>
+
+  <p th:if="${passwordLogin}" class="foot">No account yet? <a th:href="@{/newUser}">Create one</a></p>
   <p class="foot"><a th:href="${webUrl}">Back to the wallet</a></p>
 </main>
 </body>
 </html>
+

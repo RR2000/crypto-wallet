@@ -35,6 +35,30 @@ browser                                         wallet.raoulrondinella.dev
 6. Optional "forgot password" by email: a single-use link, valid 30 minutes, to choose a new password. Same rule as
    with GitHub: the wallet is not touched, the keys encrypted with the old password stay locked until it turns up.
 
+### Single login and demo (2026)
+
+The live demo also signs in with the single login of raoulrondinella.dev ([Zitadel](https://zitadel.com)): this server
+stays the OpenID provider of the web app, and Zitadel sits upstream, like GitHub does.
+
+- `AUTH_MODE`: `legacy` (default, as in the thesis), `both` ("Continue with raoulrondinella.dev" next to email,
+  password and GitHub) or `oidc` (only Zitadel and the demo: registration, password sign-in, password by email and
+  GitHub answer 404). `OIDC_ISSUER` and `OIDC_CLIENT_ID` of a Zitadel app: public client with PKCE, redirect
+  `<web>/auth/login/oauth2/code/zitadel`, after the logout `<web>/`. The endpoints are fixed paths under the issuer:
+  nothing is fetched at start-up, with Zitadel down the wallet starts and only its button fails.
+- The id token of Zitadel is verified by Spring Security (keys of Zitadel, issuer, audience, nonce). The account: the
+  one linked to its `sub`; otherwise, only with an email verified by Zitadel, the account with that email (from then
+  on without the email + password sign-in: the emails of this server were never verified); otherwise a new account.
+- **The keys are never rewritten.** The password hash becomes the *wallet passphrase*: for the accounts of email and
+  password it is still their password, with the single login it is only the key of the wallet (a new account chooses
+  one). Whoever signed in with Zitadel or GitHub may choose a new passphrase without the old one: the earlier keys stay
+  locked and open again with the old passphrase.
+- The logout also closes the session of Zitadel (its `end_session` with the id token).
+- "Try the demo" (`/demo`, `DEMO_ENABLED=true`): a sandbox per visitor, `demo-<random>@demo.invalid` with a random
+  passphrase shown in the page, signed in at once; the browser creates its first key and reads the balance from
+  Sepolia, the server never talks to a blockchain. `DEMO_PER_IP` (3 per hour), `DEMO_MAX_ACTIVE` (50 open),
+  `DEMO_HOURS` (24, then an hourly job deletes it), `DEMO_MAX_WALLET_KB` (64). A sandbox gets no password sign-in,
+  no mail, no GitHub or single login, no new passphrase without the old one.
+
 | part | stack |
 |---|---|
 | `auth-server/` | Java 21, Spring Boot 4, Spring Security authorization server, JPA, Flyway, PostgreSQL (H2 locally) |
