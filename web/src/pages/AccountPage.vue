@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { features, login, logout, session } from '../auth'
 import { changeAccountPassword, chooseFirstPassword, recoverLocked, resetForgottenPassword } from '../actions'
 import { FORGOT_PASSWORD_LINK, LOGINS_WITH_PROOF, offersReset } from '../passwordHelp'
+import UnlockCard from '../components/UnlockCard.vue'
 
 const MIN = 8
 const visible = ref(false)
@@ -50,13 +51,22 @@ async function run(f: Fields, job: () => Promise<string>, checkNew = true): Prom
   }
 }
 
+// a new passphrase removes the passkeys and what this device remembers: the card reads them again
+const unlockCard = ref(0)
+const AGAIN = ' Passkeys and remembered devices held the old passphrase, so they were removed: add them again below if you used them.'
+
 const choose = () => run(first, async () => { await chooseFirstPassword(first.next); return 'Passphrase chosen: you can now create and import accounts.' })
-const change = () => run(changing, async () => { await changeAccountPassword(changing.current, changing.next); return 'Passphrase changed: the wallet is now encrypted with the new one.' })
+const change = () => run(changing, async () => {
+  await changeAccountPassword(changing.current, changing.next)
+  unlockCard.value++
+  return 'Passphrase changed: the wallet is now encrypted with the new one.' + AGAIN
+})
 const reset = () => run(forgot, async () => {
   await resetForgottenPassword(forgot.next)
-  return session.wallet.keystores.length
+  unlockCard.value++
+  return (session.wallet.keystores.length
     ? 'New passphrase set. The earlier accounts stay in the wallet, locked: open them again below with the old passphrase.'
-    : 'New passphrase set.'
+    : 'New passphrase set.') + AGAIN
 })
 const recover = () => run(old, async () => {
   const n = await recoverLocked(old.old, old.current)
@@ -114,7 +124,9 @@ const recover = () => run(old, async () => {
       </VCard>
 
       <template v-else>
-        <VCard title="Change the wallet passphrase" prepend-icon="mdi-lock-outline">
+        <UnlockCard v-if="!isDemo" :key="unlockCard" />
+        <VAlert v-else type="info" variant="tonal" text="In the demo the passphrase is handled for you: nothing to type or remember." />
+        <VCard v-if="!isDemo" title="Change the wallet passphrase" prepend-icon="mdi-lock-outline">
           <VCardText>
             <p class="text-body-2 text-medium-emphasis mb-4">
               The passphrase protects the keys: when you change it, the accounts are encrypted again in the browser.

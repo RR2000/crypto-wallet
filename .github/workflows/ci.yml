@@ -1,6 +1,6 @@
 name: CI
 
-# PR and main: tests of the authorization server and of the web app.
+# PR and main: tests of the authorization server and of the web app, end-to-end tests in Chromium (e2e/).
 # main: images ghcr.io/rr2000/crypto-wallet-{auth,web} on GitHub Container Registry, :sha-<commit> and :main.
 # PR of this repo: the same images as :pr-<number> and :sha-<commit of the PR>, to try a branch on wallet-dev
 # (ferraglia, Actions > deploy > wallet-develop) before the merge. Only :main goes to prod.
@@ -47,10 +47,53 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  e2e:
+    # The app as compose.yml starts it (nginx + authorization server, H2, demo on), then Playwright in Chromium with
+    # its virtual WebAuthn authenticator: passkey unlock, remember on this device, new passphrase, demo. The browser
+    # reaches only the app: every other request is aborted by the tests.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the app
+        run: docker compose -f compose.yml -f e2e/compose.e2e.yml up -d --build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright and Chromium
+        working-directory: e2e
+        run: |
+          npm ci --no-fund --no-audit
+          npx playwright install --with-deps chromium
+      - name: Wait for the app
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8082/auth/actuator/health; then exit 0; fi
+            sleep 3
+          done
+          docker compose logs
+          exit 1
+      - name: End-to-end tests
+        working-directory: e2e
+        run: npx playwright test
+      - name: Logs of the app
+        if: failure()
+        run: docker compose logs --no-color
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 7
+
   images:
     # PRs from forks get no images (no write token there anyway)
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    needs: [auth-server, web]
+    needs: [auth-server, web, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

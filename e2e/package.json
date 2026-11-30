@@ -1,0 +1,12 @@
+{
+  "name": "crypto-wallet-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "End-to-end tests in Chromium against the app started by compose (CI only).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

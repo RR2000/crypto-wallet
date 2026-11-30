@@ -1,0 +1,7 @@
+# On top of compose.yml in CI: the web app on wallet.localhost:8082 and the demo on.
+#   docker compose -f compose.yml -f e2e/compose.e2e.yml up -d --build
+services:
+  auth:
+    environment:
+      WALLET_WEB_URL: http://wallet.localhost:8082
+      DEMO_ENABLED: "true"
