@@ -4,6 +4,7 @@ import { UserManager, type User } from 'oidc-client-ts'
 import { reactive } from 'vue'
 import { AUTH_URL, CLIENT_ID } from './config'
 import { parseWallet, serializeWallet, type StoredWallet } from './wallet'
+import type { Envelope, UnlockKey } from './unlock'
 
 const manager = new UserManager({
   authority: AUTH_URL,
@@ -51,6 +52,10 @@ export const session = reactive({
   wallet: parseWallet(null) as StoredWallet,
   /** addresses the last password used does not open: encrypted with an old password */
   locked: [] as string[],
+  /** the next passphrase that the server accepts is remembered on this device ("Remember on this device") */
+  rememberNext: false,
+  /** the next passphrase was filled in by this device: if the server rejects it, it was changed elsewhere */
+  fromDevice: false,
 })
 
 let user: User | null = null
@@ -192,6 +197,24 @@ export async function startDemo(): Promise<string> {
   await manager.removeUser()
   await login()
   return ''
+}
+
+/** The passkeys that unlock the wallet (opaque envelopes of the passphrase, see unlock.ts). */
+export async function listUnlockKeys(): Promise<UnlockKey[]> {
+  const r = await call('/api/unlock-keys')
+  if (!r.ok) throw new Error(`passkeys: ${r.status}`)
+  return r.json()
+}
+
+export async function addUnlockKey(k: { label: string; credentialId: string; prfSalt: string } & Envelope): Promise<void> {
+  const r = await call('/api/unlock-keys', form({ label: k.label, credentialId: k.credentialId, prfSalt: k.prfSalt, iv: k.iv, ciphertext: k.ciphertext }))
+  if (r.status === 409) throw new Error('This wallet already has 10 passkeys: remove one first.')
+  if (!r.ok) throw new Error(`saving the passkey failed (${r.status})`)
+}
+
+export async function removeUnlockKey(id: string): Promise<void> {
+  const r = await call(`/api/unlock-keys/${encodeURIComponent(id)}`, { method: 'DELETE' })
+  if (!r.ok && r.status !== 404) throw new Error(`removing the passkey failed (${r.status})`)
 }
 
 export async function resetPassword(newPassword: string): Promise<boolean> {

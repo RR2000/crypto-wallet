@@ -8,10 +8,27 @@ import { changePassword, refresh, resetPassword, saveWallet, session, setPasswor
 import { openAll, sealAll, slotAddress, type Slot } from './wallet'
 import { canResetWithoutOld, WrongPasswordError } from './passwordHelp'
 import { decryptKeystoreJson } from 'ethers'
+import { forgetDevice, rememberOnDevice } from './unlock'
 
 export async function unlock(password: string): Promise<Slot[]> {
   if (!session.profile?.hasPassword) throw new Error('First choose a wallet passphrase on the Account page: it protects the keys.')
-  if (!(await verifyPassword(password))) throw new WrongPasswordError(canResetWithoutOld(session.profile))
+  const account = session.profile.email
+  const fromDevice = session.fromDevice
+  session.fromDevice = false
+  if (!(await verifyPassword(password))) {
+    // what this device remembered is old (changed elsewhere): away
+    session.rememberNext = false
+    await forgetDevice(account)
+    if (fromDevice) {
+      throw new Error('The passphrase this device remembered no longer opens the wallet: it was changed on another '
+        + 'device. This device forgot it: type the new passphrase (and tick "Remember" again if you like).')
+    }
+    throw new WrongPasswordError(canResetWithoutOld(session.profile))
+  }
+  if (session.rememberNext) {
+    session.rememberNext = false
+    await rememberOnDevice(account, password).catch(() => undefined)
+  }
   const slots = await openAll(session.wallet, password)
   session.locked = slots.filter((s) => !s.account).map(slotAddress)
   return slots
@@ -37,6 +54,8 @@ export async function changeAccountPassword(currentPassword: string, newPassword
   const keystores = await sealAll(slots.map((s) => (s.account ? { account: s.account } : s)), newPassword)
   if (!(await changePassword(currentPassword, newPassword))) throw new Error('Wrong current passphrase.')
   await saveWallet({ ...session.wallet, keystores })
+  // the server removed the passkeys (they hold the old passphrase); this device forgets it too
+  await forgetDevice(session.profile?.email ?? '')
 }
 
 /** First passphrase of an account that came from GitHub or the single login. */
@@ -48,6 +67,7 @@ export async function chooseFirstPassword(password: string): Promise<void> {
 /** Forgotten passphrase, after a GitHub or single login: a new passphrase, the wallet is not touched. */
 export async function resetForgottenPassword(password: string): Promise<void> {
   if (!(await resetPassword(password))) throw new Error('To choose a new passphrase without the old one, log out and sign in again with raoulrondinella.dev or GitHub.')
+  await forgetDevice(session.profile?.email ?? '')
   await refresh()
   session.locked = session.wallet.keystores.map((k) => slotAddress({ keystore: k }))
 }

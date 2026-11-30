@@ -2,6 +2,7 @@ package com.rondinella.authorizationserver.usermanaging;
 
 import java.util.List;
 import java.util.Set;
+import com.rondinella.authorizationserver.unlock.UnlockKeyRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -17,10 +18,13 @@ public class CryptoUserDetailsService implements UserDetailsService {
 
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
+  private final UnlockKeyRepository unlockKeys;
 
-  public CryptoUserDetailsService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+  public CryptoUserDetailsService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                                  UnlockKeyRepository unlockKeys) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
+    this.unlockKeys = unlockKeys;
   }
 
   /**
@@ -83,6 +87,7 @@ public class CryptoUserDetailsService implements UserDetailsService {
       return false;
     }
     find(username).setPassword(passwordEncoder.encode(newPassword));
+    unlockKeys.deleteAllOf(username);
     return true;
   }
 
@@ -94,6 +99,7 @@ public class CryptoUserDetailsService implements UserDetailsService {
       return false;
     }
     user.setPassword(passwordEncoder.encode(newPassword));
+    unlockKeys.deleteAllOf(username);
     return true;
   }
 
@@ -104,6 +110,8 @@ public class CryptoUserDetailsService implements UserDetailsService {
   @Transactional
   public void resetPassword(String username, String newPassword) {
     find(username).setPassword(passwordEncoder.encode(newPassword));
+    // the passkeys keep the old passphrase: they go away, the browser asks to add them again
+    unlockKeys.deleteAllOf(username);
   }
 
   /**
