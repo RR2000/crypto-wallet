@@ -74,7 +74,7 @@ async function attempt(job: () => Promise<void>): Promise<void> {
 }
 
 const add = () => attempt(async () => {
-  if (!(await verifyPassword(passphrase.value))) throw new Error('The passphrase does not match the wallet's.')
+  if (!(await verifyPassword(passphrase.value))) throw new Error("The passphrase does not match the wallet's.")
   const r = await createPasskey(account.value, passphrase.value, keys.value.map((k) => k.credentialId))
   if ('made' in r) await save(r.made)
   else pending.value = r.pending
