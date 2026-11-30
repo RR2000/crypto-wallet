@@ -21,7 +21,7 @@ const vuetify = createVuetify({
   },
 })
 
-// the page the login returns to handles the session by itself
-if (window.location.pathname !== '/callback') void restore()
+// the page the login returns to handles the session by itself; /demo starts a new one
+if (window.location.pathname !== '/callback' && window.location.pathname !== '/demo') void restore()
 
 createApp(App).use(router).use(vuetify).mount('#app')

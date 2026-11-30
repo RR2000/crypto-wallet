@@ -15,9 +15,25 @@ public class CryptoUserDatabase {
   @Column(nullable = false)
   private String email;
 
-  /** bcrypt hash; null for an account created from GitHub that has not chosen a password yet */
+  /**
+   * bcrypt hash of the wallet passphrase, the secret that encrypts the keys in the browser; for the accounts that sign
+   * in with email and password it is also their password (the same one, as it always was). Null for an account created
+   * from GitHub or Zitadel that has not chosen a passphrase yet.
+   */
   @Column
   private String password;
+
+  /** the Zitadel "sub" of the single login linked to this account, or null */
+  @Column(name = "idp_subject")
+  private String idpSubject;
+
+  /** false: no email + password sign-in (Zitadel account, account linked to Zitadel by email, demo sandbox) */
+  @Column(name = "password_login", nullable = false)
+  private boolean passwordLogin = true;
+
+  /** set only on a demo sandbox: deleted with its wallet after this moment */
+  @Column(name = "demo_expires_at")
+  private java.time.Instant demoExpiresAt;
 
   @Column
   private String firstName;
@@ -133,6 +149,34 @@ public class CryptoUserDatabase {
 
   public void setLastName(String lastName) {
     this.lastName = lastName;
+  }
+
+  public String getIdpSubject() {
+    return idpSubject;
+  }
+
+  public void setIdpSubject(String idpSubject) {
+    this.idpSubject = idpSubject;
+  }
+
+  public boolean isPasswordLogin() {
+    return passwordLogin;
+  }
+
+  public void setPasswordLogin(boolean passwordLogin) {
+    this.passwordLogin = passwordLogin;
+  }
+
+  public java.time.Instant getDemoExpiresAt() {
+    return demoExpiresAt;
+  }
+
+  public void setDemoExpiresAt(java.time.Instant demoExpiresAt) {
+    this.demoExpiresAt = demoExpiresAt;
+  }
+
+  public boolean isDemo() {
+    return demoExpiresAt != null;
   }
 
   public String getEmail() {

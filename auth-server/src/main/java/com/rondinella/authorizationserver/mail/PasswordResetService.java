@@ -92,7 +92,9 @@ public class PasswordResetService {
     if (!limits.allowIp(clientIp)) {
       return Request.TOO_MANY;
     }
-    if (users.findByEmail(email) == null || !limits.allowMail(email)) {
+    // no mail to an account that does not sign in with a password (single login, demo sandbox): same answer
+    var account = users.findByEmail(email);
+    if (account == null || !account.isPasswordLogin() || account.isDemo() || !limits.allowMail(email)) {
       return Request.ACCEPTED;
     }
     Instant now = clock.instant();

@@ -20,10 +20,29 @@ export interface Profile {
   email: string
   firstName: string
   lastName: string
-  /** false for an account that came from GitHub and has not chosen its password yet (the one that encrypts the wallet) */
+  /** false for an account that came from GitHub or the single login and has not chosen its wallet passphrase yet */
   hasPassword: boolean
-  /** how the user signed in: "github" allows choosing a new password without the old one */
+  /** how the user signed in: password, github, zitadel (single login) or demo; github and zitadel may choose a new passphrase without the old one */
   login: string
+}
+
+/** The passphrase of a demo sandbox, given once by the server: kept for this tab only, shown in the demo banner. */
+const DEMO_KEY = 'wallet-demo-passphrase'
+
+export function demoPassphrase(): string {
+  try {
+    return sessionStorage.getItem(DEMO_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function forgetDemo(): void {
+  try {
+    sessionStorage.removeItem(DEMO_KEY)
+  } catch {
+    // storage not available: nothing to forget
+  }
 }
 
 export const session = reactive({
@@ -71,6 +90,7 @@ export async function completeLogin(): Promise<void> {
 
 export async function logout(): Promise<void> {
   session.profile = null
+  forgetDemo()
   try {
     await manager.signoutRedirect()
   } catch {
@@ -122,15 +142,56 @@ export async function setPassword(newPassword: string): Promise<boolean> {
   return r.status === 204
 }
 
-/** What the server offers: "Sign in with GitHub" and the forgotten password by email (link on the login page). */
-export async function features(): Promise<{ github: boolean; passwordReset: boolean }> {
+export interface Features {
+  /** email + password sign-in and registration (off with the single login only) */
+  password: boolean
+  github: boolean
+  /** forgotten password by email (link on the login page) */
+  passwordReset: boolean
+  /** "Continue with raoulrondinella.dev", the single login */
+  zitadel: boolean
+  /** "Try the demo" */
+  demo: boolean
+}
+
+/** What the server offers. */
+export async function features(): Promise<Features> {
   try {
     const r = await fetch(`${AUTH_URL}/features`)
-    if (r.ok) return await r.json()
+    if (r.ok) return { password: true, zitadel: false, demo: false, ...(await r.json()) }
   } catch {
     // server not reachable: nothing is offered
   }
-  return { github: false, passwordReset: false }
+  return { password: false, github: false, passwordReset: false, zitadel: false, demo: false }
+}
+
+/**
+ * "Try the demo": the server opens a sandbox and signs this browser in to it, then the usual login (code + PKCE)
+ * goes through without asking anything. Returns an error text, or never returns (the browser leaves for the login).
+ */
+export async function startDemo(): Promise<string> {
+  let r: Response
+  try {
+    r = await fetch(`${AUTH_URL}/demo`, { method: 'POST' })
+  } catch {
+    return 'The server cannot be reached: try again in a moment.'
+  }
+  if (r.status === 404) return 'The demo is not available here.'
+  const body = (await r.json().catch(() => ({}))) as { passphrase?: string; error?: string }
+  if (r.status === 429) {
+    return body.error === 'DEMO_FULL'
+      ? 'Too many demos are open right now: try again later.'
+      : 'You opened several demos in the last hour: try again later.'
+  }
+  if (!r.ok || !body.passphrase) return `The demo did not start (${r.status}).`
+  try {
+    sessionStorage.setItem(DEMO_KEY, body.passphrase)
+  } catch {
+    // no storage: the passphrase is lost with the page, the demo still works for viewing
+  }
+  await manager.removeUser()
+  await login()
+  return ''
 }
 
 export async function resetPassword(newPassword: string): Promise<boolean> {
