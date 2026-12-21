@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { login, session } from '../auth'
+import { demoPassphrase, login, session } from '../auth'
 import { editAccounts, renameAndSelect, unlock } from '../actions'
 import PasswordDialog from '../components/PasswordDialog.vue'
 import { FORGOT_PASSWORD_LINK, offersReset } from '../passwordHelp'
@@ -58,6 +58,17 @@ function ask(p: Pending): void {
   forgotOffer.value = false
   done.value = ''
   pending.value = p
+  // a demo sandbox needs no passphrase: this tab keeps the one of the sandbox and uses it at once
+  if (session.profile?.login === 'demo') {
+    const demo = demoPassphrase()
+    if (demo) {
+      void onPassword(demo)
+    } else {
+      pending.value = null
+      error.value = 'This demo was opened in another tab, which keeps its key: go on there, or leave the demo and open a new one.'
+    }
+    return
+  }
   dialog.value = true
 }
 

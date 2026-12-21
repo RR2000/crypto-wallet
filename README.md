@@ -54,10 +54,33 @@ stays the OpenID provider of the web app, and Zitadel sits upstream, like GitHub
   locked and open again with the old passphrase.
 - The logout also closes the session of Zitadel (its `end_session` with the id token).
 - "Try the demo" (`/demo`, `DEMO_ENABLED=true`): a sandbox per visitor, `demo-<random>@demo.invalid` with a random
-  passphrase shown in the page, signed in at once; the browser creates its first key and reads the balance from
+  passphrase that the browser tab keeps and uses by itself (the visitor never types it), signed in at once; the browser creates its first key and reads the balance from
   Sepolia, the server never talks to a blockchain. `DEMO_PER_IP` (3 per hour), `DEMO_MAX_ACTIVE` (50 open),
   `DEMO_HOURS` (24, then an hourly job deletes it), `DEMO_MAX_WALLET_KB` (64). A sandbox gets no password sign-in,
   no mail, no GitHub or single login, no new passphrase without the old one.
+
+### Unlock with a passkey (2026)
+
+Typing the passphrase for every operation gets old: a passkey (Face ID, Touch ID, Windows Hello, a phone) can unlock
+the wallet instead. **The keys are not touched**: they stay encrypted with the passphrase. The passkey only keeps the
+passphrase, encrypted:
+
+- Account, "Add a passkey to unlock": the browser creates a passkey for the host of the wallet (`rpId`) with the
+  [PRF extension](https://w3c.github.io/webauthn/#prf-extension) and asks it once for the secret of a random salt.
+  HKDF turns that secret into an AES-GCM key, which encrypts the passphrase (bound to the account). The server keeps
+  only opaque data in `wallet_unlock_keys`: the id of the credential, the salt, the IV and the ciphertext, at most 10
+  per account, deleted with the account (`/api/unlock-keys`, GET/POST/DELETE with the access token). It never sees the
+  passphrase nor the secret of the passkey. The passkey does not sign in: the login stays the one above.
+- Unlocking: the passkey gives the secret again, the browser decrypts the passphrase and goes on as before
+  (`/api/password/verify`, then the keystores are decrypted locally).
+- Without PRF (some browsers and authenticators) the page says so and saves nothing. Expected to work: iPhone and iPad
+  with iOS 18 or later, Safari on macOS 15 or later, Chrome on desktop and on Android with Google Password Manager.
+- "Remember on this device" (off by default): the passphrase encrypted with an AES-GCM key that IndexedDB keeps and
+  that cannot be exported, for this account and 30 days, on this browser only. "Forget this device" removes it.
+- The passphrase always works and stays the way back. A new passphrase (change, or forgotten) removes the passkeys on
+  the server and what this device remembers; the other devices forget theirs the first time it fails. The page asks
+  to add them again.
+- The demo has no passphrase to type: the tab keeps the one of its sandbox and unlocks by itself.
 
 | part | stack |
 |---|---|
@@ -89,6 +112,10 @@ The token travels in the URL fragment (`/auth/resetPassword#token=...`), so it n
 Use `127.0.0.1`, not `localhost`: the authorization server rejects `localhost` redirect URIs (RFC 8252).
 
 Tests: `cd auth-server && ./mvnw verify` (it also starts a real PostgreSQL, no Docker needed), `cd web && npm test`.
+End to end (`e2e/`, Playwright in Chromium with a virtual WebAuthn authenticator): `docker compose -f compose.yml -f
+e2e/compose.e2e.yml up -d --build`, then `cd e2e && npm ci && npx playwright install chromium && npx playwright test`;
+the CI runs them on every PR. The web app is on `http://wallet.localhost:8082` there: a passkey needs a host name, not
+an IP address.
 
 ### Database
 
